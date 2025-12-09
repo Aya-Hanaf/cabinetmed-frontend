@@ -14,7 +14,7 @@ import MedicationIcon from "@mui/icons-material/Medication";  // Médicaments
 import PeopleIcon from "@mui/icons-material/People";          // Utilisateurs
 import LogoutIcon from "@mui/icons-material/Logout";          // Déconnexion
 
-import LogoTop from "../../assets/caduceus-symbol.png";       // <--- IMAGE
+import LogoTop from "../../assets/medicine1.png";       // <--- IMAGE
 import { Link } from "react-router-dom";
 
 export default function ASidebar() {
