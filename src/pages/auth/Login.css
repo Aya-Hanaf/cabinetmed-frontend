@@ -1,0 +1,86 @@
+.left-section {
+  background-size: cover;
+  background-position: center;
+  position: relative;
+}
+
+.left-overlay {
+  position: absolute;
+  bottom: 50px;
+  left: 40px;
+  color: white;
+}
+
+.left-logo {
+  width: 90px;
+  margin-bottom: 10px;
+}
+
+.left-title {
+  font-weight: bold;
+  font-size: 28px;
+  margin-top: 10px;
+}
+
+.left-text {
+  margin-top: 20px;
+  font-size: 16px;
+  max-width: 350px;
+  opacity: 0.9;
+}
+
+.right-section {
+  background: #ffffff;
+}
+
+.login-box {
+  width: 380px;
+  padding: 40px;
+  text-align: center;
+}
+
+.login-logo {
+  width: 60px;
+  margin-bottom: 20px;
+}
+
+.login-title {
+  font-weight: bold;
+  margin-bottom: 10px;
+}
+
+.login-subtitle {
+  color: gray;
+  margin-bottom: 20px;
+}
+
+.forgot-password {
+  text-align: right;
+  font-size: 14px;
+  margin-top: 5px;
+  margin-bottom: 20px;
+  color: #1e88e5;
+  cursor: pointer;
+}
+
+.login-btn {
+  background-color: #3f7ca3 !important;
+  padding: 10px;
+  margin-bottom: 15px;
+  border-radius: 30px !important;
+}
+
+.google-btn {
+  padding: 10px;
+  border-radius: 30px !important;
+}
+
+.signup-text {
+  margin-top: 20px;
+  font-size: 14px;
+}
+
+.signup-text span {
+  color: #1e88e5;
+  cursor: pointer;
+}
