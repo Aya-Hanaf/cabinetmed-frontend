@@ -1,15 +1,17 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
+import axios from "axios";
 import {
   Box,
   Button,
   TextField,
   Typography,
   Modal,
-  Paper,
   Grid,
   IconButton,
   Chip,
-  InputAdornment
+  InputAdornment,
+  MenuItem,
+  Menu,
 } from "@mui/material";
 
 import ArrowBackIcon from "@mui/icons-material/ArrowBack";
@@ -21,77 +23,207 @@ import CalendarMonthIcon from "@mui/icons-material/CalendarMonth";
 
 import bgImage from "../../assets/image1.png";
 
-// ------------------ SAMPLE DATA ------------------
-const createRdv = (cin, nom, date, heure, motif) => {
-  return { cin, nom, date, heure, motif };
+const API_BASE = "http://localhost:8080";
+const API_RDV = `${API_BASE}/api/rdv`;
+const API_PATIENTS = `${API_BASE}/api/patients`;
+
+const STATUT_LABELS = {
+  EN_ATTENTE: "En attente",
+  CONFIRME: "Confirmé",
+  ANNULE: "Annulé",
+  TERMINE: "Terminé",
 };
 
-const sampleRdvs = [
-  createRdv("EE123456", "Amine Hassan", "2025-01-10", "09:00", "Consultation générale"),
-  createRdv("HH789456", "Sara Ben Ali", "2025-01-11", "11:30", "Suivi médical"),
-  createRdv("AA456789", "Youssef Karim", "2025-01-13", "15:00", "Vaccination"),
-];
+const STATUT_COLORS = {
+  EN_ATTENTE: { bg: "#FEF9C3", color: "#854D0E" },
+  CONFIRME: { bg: "#DCFCE7", color: "#166534" },
+  ANNULE: { bg: "#FEE2E2", color: "#991B1B" },
+  TERMINE: { bg: "#DBEAFE", color: "#1D4ED8" },
+};
+
+const MOTIF_COLORS = {
+  CONSULTATION: { bg: "#E5EDFF", color: "#1D4ED8" },
+  CONTROLE: { bg: "#FEF3C7", color: "#92400E" },
+};
 
 export default function Rdv() {
-  const [rdvs, setRdvs] = useState(sampleRdvs);
+  const token = localStorage.getItem("token");
 
-  const [searchCin, setSearchCin] = useState("");
+  const axiosInstance = axios.create({
+    headers: { Authorization: token ? `Bearer ${token}` : undefined },
+  });
+
+  const [rdvs, setRdvs] = useState([]);
+  const [patients, setPatients] = useState([]);
+
   const [searchNom, setSearchNom] = useState("");
   const [searchDate, setSearchDate] = useState("");
 
   const [openForm, setOpenForm] = useState(false);
   const [editData, setEditData] = useState(null);
 
-  const filteredRdvs = rdvs.filter(
-    (r) =>
-      r.cin.toLowerCase().includes(searchCin.toLowerCase()) &&
-      r.nom.toLowerCase().includes(searchNom.toLowerCase()) &&
-      r.date.includes(searchDate)
-  );
+  const [form, setForm] = useState({
+    patientId: "",
+    dateRdv: "",
+    heureRdv: "",
+    motif: "",
+    notes: "",
+  });
 
+  const [statusAnchor, setStatusAnchor] = useState(null);
+
+  // ---------------- LOAD DATA ----------------
+  const loadPatients = async () => {
+    try {
+      const res = await axiosInstance.get(API_PATIENTS);
+      setPatients(res.data || []);
+    } catch {
+      alert("Erreur chargement patients");
+    }
+  };
+
+  const loadRdvs = async () => {
+    try {
+      const res = await axiosInstance.get(API_RDV);
+      setRdvs(res.data || []);
+    } catch {
+      alert("Erreur chargement RDV");
+    }
+  };
+
+  useEffect(() => {
+    loadPatients();
+    loadRdvs();
+  }, []);
+
+  // ---------------- FILTER ----------------
+  const filteredRdvs = rdvs.filter((r) => {
+    const name = `${r.patientNom || ""} ${r.patientPrenom || ""}`
+      .toLowerCase()
+      .trim();
+
+    const matchNom = name.includes(searchNom.toLowerCase());
+    const matchDate = !searchDate || r.dateRdv === searchDate;
+
+    return matchNom && matchDate;
+  });
+
+  // ---------------- FORM ----------------
   const openAdd = () => {
     setEditData(null);
+    setForm({
+      patientId: "",
+      dateRdv: "",
+      heureRdv: "",
+      motif: "",
+      notes: "",
+    });
     setOpenForm(true);
   };
 
   const openEdit = (row) => {
     setEditData(row);
+    setForm({
+      patientId: row.patientId,
+      dateRdv: row.dateRdv,
+      heureRdv: row.heureRdv,
+      motif: row.motif,
+      notes: row.notes,
+    });
     setOpenForm(true);
   };
 
   const closeForm = () => setOpenForm(false);
 
+  const saveRdv = async () => {
+    if (!form.patientId || !form.dateRdv || !form.heureRdv || !form.motif) {
+      alert("Veuillez remplir tous les champs obligatoires");
+      return;
+    }
+
+    const payload = {
+      patientId: form.patientId,
+      dateRdv: form.dateRdv,
+      heureRdv: form.heureRdv,
+      motif: form.motif,
+      notes: form.notes || "",
+    };
+
+    try {
+      if (editData) {
+        await axiosInstance.put(`${API_RDV}/${editData.id}`, payload);
+      } else {
+        await axiosInstance.post(API_RDV, payload);
+      }
+      await loadRdvs();
+      closeForm();
+    } catch {
+      alert("Erreur lors de l'enregistrement.");
+    }
+  };
+
+  // ---------------- DELETE ----------------
+  const deleteRdv = async (id) => {
+    if (!window.confirm("Supprimer ce rendez-vous ?")) return;
+
+    try {
+      await axiosInstance.delete(`${API_RDV}/${id}`);
+      loadRdvs();
+    } catch {
+      alert("Erreur suppression RDV");
+    }
+  };
+
+  // ---------------- CHANGE STATUS ----------------
+  const handleStatutChange = async (id, newStatut) => {
+    try {
+      await axiosInstance.put(
+        `${API_RDV}/${id}/statut`,
+        {},
+        { params: { statut: newStatut } }
+      );
+
+      setRdvs((prev) =>
+        prev.map((r) => (r.id === id ? { ...r, statut: newStatut } : r))
+      );
+    } catch {
+      alert("Erreur changement statut");
+    }
+  };
+
+  // ---------------- UI ----------------
   return (
     <Box
       sx={{
-        padding: "20px 40px",
+        p: 0,
+        m: 0,
         minHeight: "100vh",
+        width: "100%",
         backgroundImage: `url(${bgImage})`,
         backgroundSize: "cover",
         backgroundPosition: "center",
-        backgroundRepeat: "no-repeat",
         backgroundAttachment: "fixed",
-        display: "flex",
-        justifyContent: "center",
       }}
     >
-
-      {/* -------- CENTRAL CARD -------- */}
       <Box
         sx={{
           width: "100%",
-          maxWidth: "1100px",
-          background: "rgba(255,255,255,0.92)",
-          padding: "30px",
-          borderRadius: "16px",
-          boxShadow: "0 12px 30px rgba(0,0,0,0.18)",
-          backdropFilter: "blur(4px)",
+          minHeight: "100vh",
+          background: "rgba(255,255,255,0.6)",
+          display: "flex",
+          flexDirection: "column",
         }}
       >
-
-        {/* ------------------ TOP BAR ------------------ */}
-        <Box sx={{ display: "flex", justifyContent: "space-between", alignItems: "center", mb: 4 }}>
-
+        {/* HEADER */}
+        <Box
+          sx={{
+            display: "flex",
+            justifyContent: "space-between",
+            alignItems: "center",
+            p: 3,
+            borderBottom: "1px solid #e4e7f1",
+          }}
+        >
           <Box sx={{ display: "flex", alignItems: "center", gap: 2 }}>
             <IconButton
               href="/dashboard"
@@ -101,16 +233,12 @@ export default function Rdv() {
                 width: 48,
                 height: 48,
                 boxShadow: "0 2px 10px rgba(0,0,0,0.08)",
-                border: "1px solid #E5E7EB",
-                "&:hover": {
-                  background: "#F3F4F6",
-                }
               }}
             >
-              <ArrowBackIcon sx={{ fontSize: 22 }} />
+              <ArrowBackIcon />
             </IconButton>
 
-            <Typography variant="h4" sx={{ fontWeight: 700, color: "#093062" }}>
+            <Typography variant="h4" sx={{ fontWeight: 700, color: "#0a1d44" }}>
               Rendez-vous
             </Typography>
           </Box>
@@ -119,237 +247,292 @@ export default function Rdv() {
             startIcon={<AddIcon />}
             onClick={openAdd}
             sx={{
-              background: "#EF4444",
+              background: "#ec1c24",
               color: "white",
               borderRadius: "10px",
               px: 3,
-              py: 1.3,
-              textTransform: "none",
-              fontSize: 15,
+              py: 1.2,
               fontWeight: 600,
-              boxShadow: "0 3px 10px rgba(239,68,68,0.3)",
-              "&:hover": { background: "#DC2626" }
+              "&:hover": { background: "#c2151b" },
             }}
           >
-            Ajouter un rendez-vous
+            Ajouter un RDV
           </Button>
         </Box>
 
-
-
-        {/* ------------------ SEARCH BAR ------------------ */}
-        <Paper
-          sx={{
-            p: 3,
-            mb: 4,
-            borderRadius: 3,
-            display: "flex",
-            gap: 3,
-            border: "1px solid #E5E7EB",
-            boxShadow: "0 4px 10px rgba(0,0,0,0.05)"
-          }}
-        >
+        {/* SEARCH */}
+        <Box sx={{ p: 3, display: "flex", gap: 3 }}>
           <TextField
-            placeholder="CIN"
-            value={searchCin}
-            onChange={(e) => setSearchCin(e.target.value)}
             fullWidth
-            size="small"
-            InputProps={{
-              startAdornment: (
-                <InputAdornment position="start">
-                  <SearchIcon sx={{ color: "#9CA3AF" }} />
-                </InputAdornment>
-              ),
-              sx: {
-                borderRadius: "10px",
-                background: "#F9FAFB",
-                "& fieldset": { border: "none" }
-              }
-            }}
-          />
-
-          <TextField
-            placeholder="Nom"
+            placeholder="Rechercher par nom"
             value={searchNom}
             onChange={(e) => setSearchNom(e.target.value)}
-            fullWidth
             size="small"
             InputProps={{
               startAdornment: (
                 <InputAdornment position="start">
-                  <SearchIcon sx={{ color: "#9CA3AF" }} />
+                  <SearchIcon />
                 </InputAdornment>
               ),
-              sx: {
-                borderRadius: "10px",
-                background: "#F9FAFB",
-                "& fieldset": { border: "none" }
-              }
             }}
           />
 
           <TextField
+            fullWidth
             type="date"
             value={searchDate}
             onChange={(e) => setSearchDate(e.target.value)}
-            fullWidth
             size="small"
             InputProps={{
               startAdornment: (
                 <InputAdornment position="start">
-                  <CalendarMonthIcon sx={{ color: "#9CA3AF" }} />
+                  <CalendarMonthIcon />
                 </InputAdornment>
               ),
-              sx: {
-                borderRadius: "10px",
-                background: "#F9FAFB",
-                "& fieldset": { border: "none" }
-              }
             }}
           />
-        </Paper>
+        </Box>
 
-
-
-        {/* ------------------ TABLE ------------------ */}
-        <Paper
-          sx={{
-            borderRadius: 3,
-            overflow: "hidden",
-            boxShadow: "0 10px 25px rgba(0,0,0,0.08)",
-            border: "1px solid #E0E7FF",
-            background: "linear-gradient(180deg, #F8FAFF 0%, #FFFFFF 100%)"
-          }}
-        >
-          {/* HEADER */}
+        {/* TABLE - PLEINE LARGEUR */}
+        <Box sx={{ flex: 1, overflow: "auto" }}>
           <Box
             sx={{
-              display: "flex",
-              padding: "18px 22px",
-              background: "#EEF2FF",
-              fontWeight: 700,
-              fontSize: 15,
-              color: "#0c1e35",
-              borderBottom: "2px solid #C7D2FE",
+              minWidth: "100%",
+              border: "1px solid #dfe3f0",
             }}
           >
-            <Box sx={{ width: "20%" }}>CIN</Box>
-            <Box sx={{ width: "20%" }}>Nom</Box>
-            <Box sx={{ width: "20%" }}>Date</Box>
-            <Box sx={{ width: "20%" }}>Heure</Box>
-            <Box sx={{ width: "20%", textAlign: "center" }}>Actions</Box>
-          </Box>
+            {/* HEADER */}
+            <Box
+              sx={{
+                display: "grid",
+                gridTemplateColumns: "26% 14% 12% 13% 15% 12% 8%",
+                padding: "16px 20px",
+                background: "#EEF2FF",
+                fontWeight: 700,
+                borderBottom: "2px solid #dfe3f0",
+              }}
+            >
+              <Box>Patient</Box>
+              <Box>Date</Box>
+              <Box>Heure</Box>
+              <Box>Motif</Box>
+              <Box>Statut</Box>
+              <Box>Notes</Box>
+              <Box sx={{ textAlign: "center" }}>Actions</Box>
+            </Box>
 
-          {/* ROWS */}
-          {filteredRdvs.map((row, index) => {
-            const even = index % 2 === 0;
+            {/* ROWS */}
+            {filteredRdvs.map((r, idx) => {
+              const even = idx % 2 === 0;
+              const motifStyle = MOTIF_COLORS[r.motif] || {};
+              const statutStyle = STATUT_COLORS[r.statut] || {};
 
-            return (
-              <Box
-                key={index}
-                sx={{
-                  display: "flex",
-                  padding: "18px 22px",
-                  background: even ? "#FAFBFF" : "#FFFFFF",
-                  transition: "0.2s",
-                  "&:hover": {
-                    background: "#EEF2FF",
-                    transform: "scale(1.004)",
-                    boxShadow: "0 4px 12px rgba(0,0,0,0.05)"
-                  },
-                  borderBottom: "1px solid #E5E7EB",
-                  alignItems: "center",
-                  fontSize: 15
-                }}
-              >
-                <Box sx={{ width: "20%", fontWeight: 600 }}>{row.cin}</Box>
-                <Box sx={{ width: "20%" }}>{row.nom}</Box>
-                <Box sx={{ width: "20%" }}>{row.date}</Box>
-                <Box sx={{ width: "20%" }}>{row.heure}</Box>
-
+              return (
                 <Box
+                  key={r.id}
                   sx={{
-                    width: "20%",
-                    display: "flex",
-                    justifyContent: "center",
-                    gap: 1
+                    display: "grid",
+                    gridTemplateColumns: "26% 14% 12% 13% 15% 12% 8%",
+                    padding: "14px 20px",
+                    background: even ? "#FAFBFF" : "#FFFFFF",
+                    borderBottom: "1px solid #E5E7EB",
+                    alignItems: "center",
                   }}
                 >
-                  <IconButton
-                    onClick={() => openEdit(row)}
-                    sx={{ color: "#10B981", "&:hover": { background: "#D1FAE5" } }}
-                  >
-                    <EditIcon sx={{ fontSize: 20 }} />
-                  </IconButton>
+                  {/* PATIENT */}
+                  <Box sx={{ fontWeight: 600 }}>
+                    {r.patientNom} {r.patientPrenom}
+                  </Box>
 
-                  <IconButton
-                    sx={{ color: "#F59E0B", "&:hover": { background: "#FEF3C7" } }}
+                  {/* DATE */}
+                  <Box>{r.dateRdv}</Box>
+
+                  {/* HEURE */}
+                  <Box>{r.heureRdv}</Box>
+
+                  {/* MOTIF */}
+                  <Box sx={{ ml: -3 }}>
+                    <Chip
+                      label={r.motif}
+                      sx={{
+                        background: motifStyle.bg,
+                        color: motifStyle.color,
+                        fontWeight: 700,
+                        borderRadius: "999px",
+                        px: 2,
+                      }}
+                    />
+                  </Box>
+
+                  {/* STATUT — CLIQUABLE */}
+                  <Chip
+                    label={STATUT_LABELS[r.statut]}
+                    onClick={(e) =>
+                      setStatusAnchor({ anchor: e.currentTarget, rdvId: r.id })
+                    }
+                    sx={{
+                      backgroundColor: statutStyle.bg,
+                      color: statutStyle.color,
+                      fontWeight: 700,
+                      borderRadius: "999px",
+                      px: 2,
+                      py: 1,
+                      cursor: "pointer",
+                      "&:hover": { opacity: 0.85 },
+                    }}
+                  />
+
+                  {/* NOTES */}
+                  <Box
+                    sx={{
+                      maxWidth: 180,
+                      whiteSpace: "nowrap",
+                      overflow: "hidden",
+                      textOverflow: "ellipsis",
+                    }}
                   >
-                    <DeleteIcon sx={{ fontSize: 20 }} />
-                  </IconButton>
+                    {r.notes || "—"}
+                  </Box>
+
+                  {/* ACTIONS */}
+                  <Box sx={{ display: "flex", gap: 1, justifyContent: "center" }}>
+                    <IconButton onClick={() => openEdit(r)}>
+                      <EditIcon sx={{ color: "#10B981" }} />
+                    </IconButton>
+                    <IconButton onClick={() => deleteRdv(r.id)}>
+                      <DeleteIcon sx={{ color: "#EF4444" }} />
+                    </IconButton>
+                  </Box>
                 </Box>
-              </Box>
-            );
-          })}
-        </Paper>
+              );
+            })}
+          </Box>
+        </Box>
 
+        {/* -------- STATUT MENU -------- */}
+        <Menu
+          anchorEl={statusAnchor?.anchor}
+          open={Boolean(statusAnchor)}
+          onClose={() => setStatusAnchor(null)}
+        >
+          {Object.keys(STATUT_LABELS).map((st) => (
+            <MenuItem
+              key={st}
+              onClick={() => {
+                handleStatutChange(statusAnchor.rdvId, st);
+                setStatusAnchor(null);
+              }}
+            >
+              {STATUT_LABELS[st]}
+            </MenuItem>
+          ))}
+        </Menu>
 
-
-        {/* ------------------ MODAL ------------------ */}
+        {/* -------- MODAL FORM -------- */}
         <Modal open={openForm} onClose={closeForm}>
           <Box
             sx={{
               background: "white",
-              width: 500,
+              width: 520,
               p: 4,
-              borderRadius: 3,
-              boxShadow: "0 15px 40px rgba(0,0,0,0.15)",
+              borderRadius: 4,
+              boxShadow: "0 20px 40px rgba(0,0,0,0.2)",
               position: "absolute",
               top: "50%",
               left: "50%",
-              transform: "translate(-50%, -50%)"
+              transform: "translate(-50%, -50%)",
             }}
           >
-            <Typography variant="h6" sx={{ mb: 2, fontWeight: 700 }}>
+            <Typography variant="h6" sx={{ mb: 3, fontWeight: 700 }}>
               {editData ? "Modifier le rendez-vous" : "Ajouter un rendez-vous"}
             </Typography>
 
             <Grid container spacing={2}>
-
-              <Grid item xs={6}>
-                <TextField fullWidth label="CIN" defaultValue={editData?.cin} />
+              <Grid item xs={12}>
+                <TextField
+                  select
+                  fullWidth
+                  label="Patient"
+                  value={form.patientId}
+                  onChange={(e) =>
+                    setForm({ ...form, patientId: e.target.value })
+                  }
+                >
+                  {patients.map((p) => (
+                    <MenuItem key={p.id} value={p.id}>
+                      {p.nom} {p.prenom} — {p.cin}
+                    </MenuItem>
+                  ))}
+                </TextField>
               </Grid>
 
               <Grid item xs={6}>
-                <TextField fullWidth label="Nom" defaultValue={editData?.nom} />
+                <TextField
+                  fullWidth
+                  label="Date"
+                  type="date"
+                  InputLabelProps={{ shrink: true }}
+                  value={form.dateRdv}
+                  onChange={(e) =>
+                    setForm({ ...form, dateRdv: e.target.value })
+                  }
+                />
               </Grid>
 
               <Grid item xs={6}>
-                <TextField type="date" fullWidth defaultValue={editData?.date} />
-              </Grid>
-
-              <Grid item xs={6}>
-                <TextField type="time" fullWidth defaultValue={editData?.heure} />
+                <TextField
+                  fullWidth
+                  label="Heure"
+                  type="time"
+                  InputLabelProps={{ shrink: true }}
+                  value={form.heureRdv}
+                  onChange={(e) =>
+                    setForm({ ...form, heureRdv: e.target.value })
+                  }
+                />
               </Grid>
 
               <Grid item xs={12}>
-                <TextField fullWidth label="Motif" defaultValue={editData?.motif} />
+                <TextField
+                  select
+                  fullWidth
+                  label="Motif"
+                  value={form.motif}
+                  onChange={(e) =>
+                    setForm({ ...form, motif: e.target.value })
+                  }
+                >
+                  <MenuItem value="CONSULTATION">Consultation</MenuItem>
+                  <MenuItem value="CONTROLE">Contrôle</MenuItem>
+                </TextField>
               </Grid>
 
+              <Grid item xs={12}>
+                <TextField
+                  fullWidth
+                  label="Notes"
+                  multiline
+                  rows={3}
+                  value={form.notes}
+                  onChange={(e) =>
+                    setForm({ ...form, notes: e.target.value })
+                  }
+                />
+              </Grid>
             </Grid>
 
             <Box sx={{ mt: 4, textAlign: "right" }}>
-              <Button onClick={closeForm} sx={{ mr: 2, color: "#6B7280" }}>
+              <Button onClick={closeForm} sx={{ mr: 2 }}>
                 Annuler
               </Button>
 
               <Button
+                onClick={saveRdv}
                 sx={{
-                  background: "#EF4444",
+                  background: "#ec1c24",
                   color: "white",
                   px: 3,
-                  "&:hover": { background: "#DC2626" }
+                  "&:hover": { background: "#c2151b" },
                 }}
               >
                 Enregistrer
@@ -357,7 +540,6 @@ export default function Rdv() {
             </Box>
           </Box>
         </Modal>
-
       </Box>
     </Box>
   );

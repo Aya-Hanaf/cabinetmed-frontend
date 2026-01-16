@@ -1,5 +1,4 @@
-// src/pages/dashboard/AdminDashboard.jsx
-
+import { useEffect, useState } from "react";
 import {
   Box,
   Grid,
@@ -7,76 +6,79 @@ import {
   CardContent,
   Typography,
   Chip,
-  Divider
 } from "@mui/material";
 
 import ApartmentIcon from "@mui/icons-material/Apartment";
 import PhoneIcon from "@mui/icons-material/Phone";
-import EmailIcon from "@mui/icons-material/Email";
 import PlaceIcon from "@mui/icons-material/Place";
 
-// ---------------- SAMPLE DATA ----------------
-const createCabinet = (
-  nom,
-  specialite,
-  adresse,
-  tel,
-  email,
-  medecins,
-  patients,
-  actif
-) => {
-  return { nom, specialite, adresse, tel, email, medecins, patients, actif };
-};
+import { getCabinets } from "../../services/cabinetService";
+import { fetchUsers } from "../../services/userService";
+import { getMedicaments } from "../../services/medicamentService";
 
-const cabinets = [
-  createCabinet(
-    "Cabinet Dr. Ahmed Mansour",
-    "Généraliste",
-    "123 Bd Mohammed V, Casablanca",
-    "0522-123456",
-    "contact@mansour.ma",
-    2,
-    456,
-    true
-  ),
-  createCabinet(
-    "Cabinet Dr. Fatima El Amri",
-    "Ophtalmologue",
-    "45 Avenue Hassan II, Rabat",
-    "0537-789012",
-    "contact@elamri.ma",
-    1,
-    234,
-    true
-  ),
-  createCabinet(
-    "Cabinet Dr. Hassan Khalil",
-    "Cardiologue",
-    "78 Rue de la Liberté, Marrakech",
-    "0524-345678",
-    "contact@khalil.ma",
-    1,
-    189,
-    false
-  ),
-];
+import bgImage from "../../assets/image1.png";
 
 export default function AdminDashboard() {
-  const stats = {
-    totalCabinets: 8,
-    totalMedecins: 24,
-    totalSecretaires: 15,
-    totalMedicaments: 320,
+  const [stats, setStats] = useState({
+    totalCabinets: 0,
+    totalMedecins: 0,
+    totalSecretaires: 0,
+    totalMedicaments: 0,
+  });
+
+  const [cabinets, setCabinets] = useState([]);
+
+  // ---------------- LOAD DATA ----------------
+  useEffect(() => {
+    loadDashboardData();
+  }, []);
+
+  const loadDashboardData = async () => {
+    try {
+      // GET CABINETS
+      const resCab = await getCabinets();
+      const cabinetsList = resCab.data;
+
+      // GET USERS
+      const resUsers = await fetchUsers();
+      const users = resUsers.data;
+
+      const medecins = users.filter(u => u.role === "MEDECIN").length;
+      const secretaires = users.filter(u => u.role === "SECRETAIRE").length;
+
+      // GET MEDICAMENTS
+      const resMed = await getMedicaments();
+      const medicaments = resMed.data.length;
+
+      setCabinets(cabinetsList);
+      setStats({
+        totalCabinets: cabinetsList.length,
+        totalMedecins: medecins,
+        totalSecretaires: secretaires,
+        totalMedicaments: medicaments,
+      });
+
+    } catch (err) {
+      console.error("Erreur dashboard :", err);
+    }
   };
 
   return (
-    <Box sx={{ p: 4 }}>
+    <Box
+      sx={{
+        p: 4,
+        minHeight: "100vh",
+        backgroundImage: `url(${bgImage})`,
+        backgroundSize: "cover",
+        backgroundPosition: "center",
+        backgroundRepeat: "no-repeat",
+        backgroundAttachment: "fixed",
+      }}
+    >
 
-      {/* --------------- TOP CARDS EXACT LIKE SCREENSHOT --------------- */}
+      {/* --------------- TOP STATS CARDS --------------- */}
       <Grid container spacing={3} sx={{ mb: 4 }}>
-        
-        {/* CABINETS */}
+
         <Grid item xs={12} md={3}>
           <Card sx={{ borderRadius: "12px" }}>
             <CardContent>
@@ -88,7 +90,6 @@ export default function AdminDashboard() {
           </Card>
         </Grid>
 
-        {/* MÉDECINS */}
         <Grid item xs={12} md={3}>
           <Card sx={{ borderRadius: "12px" }}>
             <CardContent>
@@ -100,7 +101,6 @@ export default function AdminDashboard() {
           </Card>
         </Grid>
 
-        {/* SECRÉTAIRES */}
         <Grid item xs={12} md={3}>
           <Card sx={{ borderRadius: "12px" }}>
             <CardContent>
@@ -112,7 +112,6 @@ export default function AdminDashboard() {
           </Card>
         </Grid>
 
-        {/* MÉDICAMENTS */}
         <Grid item xs={12} md={3}>
           <Card sx={{ borderRadius: "12px" }}>
             <CardContent>
@@ -123,18 +122,32 @@ export default function AdminDashboard() {
             </CardContent>
           </Card>
         </Grid>
-
       </Grid>
 
-
-      {/* --------------- CABINETS CARDS (BEAUTIFUL DESIGN) --------------- */}
-      <Typography variant="h5" sx={{ mb: 3, fontWeight: 700, color: "#093062" }}>
-        Cabinets enregistrés
-      </Typography>
+      {/* --------------- CABINETS CARDS --------------- */}
+      
+      <Box
+  sx={{
+    background: "rgba(255,255,255,0.85)",
+    padding: "12px 20px",
+    borderRadius: "12px",
+    display: "inline-block",
+    boxShadow: "0 4px 12px rgba(0,0,0,0.10)",
+    mb: 3
+  }}
+>
+  <Typography
+    variant="h5"
+    sx={{ fontWeight: 800, color: "#093062", letterSpacing: "1px" }}
+  >
+    Cabinets enregistrés
+  </Typography>
+</Box>
+      
 
       <Grid container spacing={3}>
-        {cabinets.map((cab, index) => (
-          <Grid item xs={12} md={4} key={index}>
+        {cabinets.map((cab) => (
+          <Grid item xs={12} md={4} key={cab.id}>
             <Card
               sx={{
                 p: 2,
@@ -143,13 +156,13 @@ export default function AdminDashboard() {
                 transition: "0.25s",
                 "&:hover": {
                   transform: "translateY(-4px)",
-                  boxShadow: "0 12px 30px rgba(0,0,0,0.18)"
-                }
+                  boxShadow: "0 12px 30px rgba(0,0,0,0.18)",
+                },
               }}
             >
               <CardContent>
 
-                {/* ---- ICON + STATUT ---- */}
+                {/* ICON + STATUS */}
                 <Box sx={{ display: "flex", justifyContent: "space-between" }}>
                   <Box
                     sx={{
@@ -159,69 +172,41 @@ export default function AdminDashboard() {
                       borderRadius: "14px",
                       display: "flex",
                       alignItems: "center",
-                      justifyContent: "center"
+                      justifyContent: "center",
                     }}
                   >
                     <ApartmentIcon sx={{ color: "#3B82F6", fontSize: 28 }} />
                   </Box>
 
                   <Chip
-                    label={cab.actif ? "Actif" : "Inactif"}
+                    label={cab.activation ? "Actif" : "Inactif"}
                     sx={{
-                      background: cab.actif ? "#DCFCE7" : "#FEE2E2",
-                      color: cab.actif ? "#15803D" : "#B91C1C",
-                      fontWeight: 600
+                      background: cab.activation ? "#DCFCE7" : "#FEE2E2",
+                      color: cab.activation ? "#15803D" : "#B91C1C",
+                      fontWeight: 600,
                     }}
                   />
                 </Box>
 
-                {/* ---- TITRE ---- */}
+                {/* NOM */}
                 <Typography variant="h6" sx={{ mt: 2, fontWeight: 700 }}>
-                  {cab.nom}
+                  Cabinet {cab.nom}
                 </Typography>
 
                 <Typography sx={{ color: "#3B82F6", fontWeight: 600, mb: 2 }}>
                   {cab.specialite}
                 </Typography>
 
-                {/* ---- INFOS ---- */}
+                {/* INFOS */}
                 <Box sx={{ mb: 2, color: "#475569" }}>
                   <Box sx={{ display: "flex", gap: 1, mb: 1 }}>
                     <PlaceIcon sx={{ fontSize: 20 }} />
-                    <Typography>{cab.adresse}</Typography>
+                    <Typography>{cab.adresse || "—"}</Typography>
                   </Box>
 
                   <Box sx={{ display: "flex", gap: 1, mb: 1 }}>
                     <PhoneIcon sx={{ fontSize: 20 }} />
-                    <Typography>{cab.tel}</Typography>
-                  </Box>
-
-                  <Box sx={{ display: "flex", gap: 1 }}>
-                    <EmailIcon sx={{ fontSize: 20 }} />
-                    <Typography>{cab.email}</Typography>
-                  </Box>
-                </Box>
-
-                <Divider sx={{ my: 2 }} />
-
-                {/* ---- STATISTICS ---- */}
-                <Box sx={{ display: "flex", justifyContent: "space-between" }}>
-                  <Box sx={{ textAlign: "center" }}>
-                    <Typography sx={{ fontSize: 26, fontWeight: 700 }}>
-                      {cab.medecins}
-                    </Typography>
-                    <Typography sx={{ fontSize: 13, color: "#6B7280" }}>
-                      MÉDECINS
-                    </Typography>
-                  </Box>
-
-                  <Box sx={{ textAlign: "center" }}>
-                    <Typography sx={{ fontSize: 26, fontWeight: 700, color: "#2563EB" }}>
-                      {cab.patients}
-                    </Typography>
-                    <Typography sx={{ fontSize: 13, color: "#6B7280" }}>
-                      PATIENTS
-                    </Typography>
+                    <Typography>{cab.tel || "—"}</Typography>
                   </Box>
                 </Box>
 

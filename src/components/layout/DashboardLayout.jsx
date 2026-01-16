@@ -23,7 +23,7 @@ export default function DashboardLayout({ children }) {
         <Topbar isAdmin={false} />
 
         {/* DASHBOARD */}
-        <Box sx={{ padding: 3 }}>
+        <Box sx={{ padding: 0 }}>
           {children}
         </Box>
       </Box>

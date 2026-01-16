@@ -1,13 +1,56 @@
-import { Box, TextField, Typography, Button, Link } from "@mui/material";
+import { useState } from "react";
+import { Box, TextField, Typography, Button } from "@mui/material";
 import BgImage from "../../assets/enquete-medecins.png";
 import LogoLeft from "../../assets/medical-team.png";
 import LogoTop from "../../assets/medicine.png";
 
+import { loginRequest } from "../../services/authService";
+import { useNavigate } from "react-router-dom";
+
 export default function Login() {
+
+  const [login, setLogin] = useState("");
+  const [password, setPassword] = useState("");
+
+  const navigate = useNavigate();
+
+  async function handleLogin() {
+    try {
+      const data = await loginRequest(login, password);
+
+      // 1️⃣ Token
+      localStorage.setItem("token", data.token);
+
+      // 2️⃣ USER COMPLET (INCLUS SIGNATURE !)
+      localStorage.setItem(
+        "user",
+        JSON.stringify({
+          userId: data.userId,
+          role: data.role,
+          nom: data.nom,
+          prenom: data.prenom,
+          cabinetId: data.cabinetId,
+          cabinetNom: data.cabinetNom,       
+          cabinetLogo: data.cabinetLogo,     
+          signatureUrl: data.signatureUrl   
+        })
+      );
+
+      // 3️⃣ Redirection
+      if (data.role === "ADMIN") navigate("/admin/dashboard");
+      if (data.role === "SECRETAIRE") navigate("/dashboard");
+      if (data.role === "MEDECIN") navigate("/dashboard");
+
+    } catch (error) {
+      alert("Login ou mot de passe incorrect");
+    }
+  }
+
+
   return (
     <Box sx={{ display: "flex", height: "100vh" }}>
-      
-      {/* ---- GAUCHE : IMAGE ---- */}
+
+      {/* ----------- GAUCHE : IMAGE ------------- */}
       <Box
         sx={{
           width: "50%",
@@ -17,7 +60,6 @@ export default function Login() {
           position: "relative",
         }}
       >
-        {/* LOGO + TEXT EN BAS GAUCHE */}
         <Box
           sx={{
             position: "absolute",
@@ -31,7 +73,7 @@ export default function Login() {
         </Box>
       </Box>
 
-      {/* ---- DROITE : FORMULAIRE LOGIN ---- */}
+      {/* ----------- DROITE : FORMULAIRE LOGIN ------------- */}
       <Box
         sx={{
           width: "50%",
@@ -42,7 +84,7 @@ export default function Login() {
       >
         <Box sx={{ width: "75%", maxWidth: 380 }}>
 
-          {/* Icône + "Login" */}
+          {/* Logo + titre */}
           <Box sx={{ textAlign: "center", mb: 4 }}>
             <img src={LogoLeft} width={65} />
 
@@ -55,12 +97,13 @@ export default function Login() {
             </Typography>
           </Box>
 
-          {/* EMAIL */}
+          {/* LOGIN */}
           <TextField
-            label="Email"
+            label="Login"
             fullWidth
             margin="normal"
-            type="email"
+            value={login}
+            onChange={(e) => setLogin(e.target.value)}
           />
 
           {/* PASSWORD */}
@@ -69,9 +112,11 @@ export default function Login() {
             fullWidth
             margin="normal"
             type="password"
+            value={password}
+            onChange={(e) => setPassword(e.target.value)}
           />
 
-          {/* LOGIN BUTTON */}
+          {/* BUTTON */}
           <Button
             variant="contained"
             fullWidth
@@ -83,6 +128,7 @@ export default function Login() {
               borderRadius: "25px",
               textTransform: "none",
             }}
+            onClick={handleLogin}
           >
             Log In
           </Button>

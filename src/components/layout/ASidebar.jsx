@@ -1,3 +1,4 @@
+import { useNavigate, Link } from "react-router-dom";
 import {
   Drawer,
   Box,
@@ -5,19 +6,21 @@ import {
   List,
   ListItemButton,
   ListItemIcon,
-  ListItemText
+  ListItemText,
+  Avatar
 } from "@mui/material";
 
 import DashboardIcon from "@mui/icons-material/Dashboard";
-import BusinessIcon from "@mui/icons-material/Business";      // Cabinets
-import MedicationIcon from "@mui/icons-material/Medication";  // Médicaments
-import PeopleIcon from "@mui/icons-material/People";          // Utilisateurs
-import LogoutIcon from "@mui/icons-material/Logout";          // Déconnexion
+import BusinessIcon from "@mui/icons-material/Business";
+import MedicationIcon from "@mui/icons-material/Medication";
+import PeopleIcon from "@mui/icons-material/People";
+import LogoutIcon from "@mui/icons-material/Logout";
 
-import LogoTop from "../../assets/medicine1.png";       // <--- IMAGE
-import { Link } from "react-router-dom";
+import LogoTop from "../../assets/medicine1.png";
 
 export default function ASidebar() {
+  const navigate = useNavigate();
+
   const adminMenu = [
     { label: "Dashboard", icon: <DashboardIcon />, path: "/admin/dashboard" },
     { label: "Cabinets", icon: <BusinessIcon />, path: "/admin/cabinets" },
@@ -25,53 +28,46 @@ export default function ASidebar() {
     { label: "Utilisateurs", icon: <PeopleIcon />, path: "/admin/users" },
   ];
 
+  // ✅ EXACTEMENT LA MÊME LOGIQUE QUE MEDECIN / SECRETAIRE
+  const handleLogout = () => {
+    localStorage.removeItem("token");
+    localStorage.removeItem("user");
+    navigate("/", { replace: true });
+  };
+
   return (
     <Drawer
       variant="permanent"
       sx={{
         width: 250,
-        flexShrink: 0,
         "& .MuiDrawer-paper": {
           width: 250,
           backgroundColor: "#083cadff",
           color: "white",
           border: "none",
-          position: "fixed",
-          left: 0,
-          top: 0,
-          height: "100vh",
-          zIndex: 1300,
-          paddingTop: 0,
-          margin: 0
         }
       }}
     >
-      {/* HEADER ADMIN */}
+      {/* ===== HEADER ADMIN ===== */}
       <Box
         sx={{
           textAlign: "center",
           p: 3,
-          pt: 2,
-          borderBottom: "1px solid rgba(255,255,255,0.1)"
+          borderBottom: "2px solid rgba(255,255,255,0.15)",
         }}
       >
-        <img
+        <Avatar
           src={LogoTop}
-          alt="Logo"
-          style={{
-            width: 60,
-            height: 60,
-            marginBottom: 10
-          }}
+          alt="Admin"
+          sx={{ width: 70, height: 70, margin: "0 auto 12px" }}
         />
-
-        <Typography variant="h6" sx={{ fontWeight: 600 }}>
-          Admin Panel
+        <Typography variant="h6" sx={{ fontWeight: 700 }}>
+          Admin
         </Typography>
       </Box>
 
-      {/* MENU ADMIN */}
-      <List sx={{ px: 1, pt: 2 }}>
+      {/* ===== MENU ===== */}
+      <List sx={{ px: 1.5, pt: 2, flex: 1 }}>
         {adminMenu.map((item) => (
           <ListItemButton
             key={item.label}
@@ -80,7 +76,7 @@ export default function ASidebar() {
             sx={{
               borderRadius: 2,
               mb: 0.5,
-              "&:hover": { backgroundColor: "rgba(255,255,255,0.1)" }
+              "&:hover": { backgroundColor: "rgba(255,255,255,0.15)" },
             }}
           >
             <ListItemIcon sx={{ color: "white", minWidth: 40 }}>
@@ -89,23 +85,23 @@ export default function ASidebar() {
             <ListItemText primary={item.label} />
           </ListItemButton>
         ))}
+      </List>
 
-        {/* LOGOUT */}
+      {/* ===== LOGOUT ===== */}
+      <Box sx={{ p: 1.5 }}>
         <ListItemButton
+          onClick={handleLogout}
           sx={{
             borderRadius: 2,
-            mt: 3,
-            "&:hover": { backgroundColor: "rgba(255,82,82,0.1)" }
+            backgroundColor: "rgba(255,82,82,0.15)",
           }}
-          component={Link}
-          to="/"
         >
-          <ListItemIcon sx={{ color: "#ff5252", minWidth: 40 }}>
+          <ListItemIcon sx={{ color: "#ff5252" }}>
             <LogoutIcon />
           </ListItemIcon>
           <ListItemText primary="Se déconnecter" />
         </ListItemButton>
-      </List>
+      </Box>
     </Drawer>
   );
 }

@@ -1,16 +1,21 @@
 import { BrowserRouter, Routes, Route } from "react-router-dom";
 import { Box } from "@mui/material";
 
+import ProtectedRoute from "./components/layout/ProtectedRoute";
+
 import DashboardLayout from "./components/layout/DashboardLayout";
 import AdminDashboardLayout from "./components/layout/AdminDashboardLayout";
-import Consultations from "./pages/consultations/Consultations";
+
 import Dashboard from "./pages/dashboard/Dashboard";
-import Login from "./pages/auth/Login";
 import AdminDashboard from "./pages/dashboard/AdminDashboard";
+import Login from "./pages/auth/Login";
+
+import Patients from "./pages/patients/Patients";
+import Rdv from "./pages/rdv/Rdv";
+import Consultations from "./pages/consultations/Consultations";
 import Factures from "./pages/factures/Factures";
 import Dossiers from "./pages/dossiers/Dossiers";
-import Patients from "./pages/patients/Patients";
-import Rdv from "./pages/rdv/Rdv";   // <-- AJOUT IMPORTANT
+
 import AdminCabinets from "./pages/admin/AdminCabinets";
 import AdminMedicaments from "./pages/admin/AdminMedicaments";
 import AdminUsers from "./pages/admin/AdminUsers";
@@ -21,66 +26,121 @@ function App() {
       <BrowserRouter>
         <Routes>
 
-          {/* --- PAGE LOGIN --- */}
+          {/* ===== LOGIN ===== */}
           <Route path="/" element={<Login />} />
 
-          {/* --- DASHBOARD MÉDECIN / SECRÉTAIRE --- */}
+          {/* ===== DASHBOARD MÉDECIN / SECRÉTAIRE ===== */}
           <Route
             path="/dashboard"
             element={
-              <DashboardLayout>
-                <Dashboard />
-              </DashboardLayout>
+              <ProtectedRoute>
+                <DashboardLayout>
+                  <Dashboard />
+                </DashboardLayout>
+              </ProtectedRoute>
             }
           />
 
-          {/* --- PAGE PATIENTS --- */}
           <Route
             path="/patients"
-            element={<Patients />}
+            element={
+              <ProtectedRoute>
+                <DashboardLayout>
+                  <Patients />
+                </DashboardLayout>
+              </ProtectedRoute>
+            }
           />
 
-          {/* --- PAGE RENDEZ-VOUS (RDV) --- */}
           <Route
             path="/rdv"
-            element={<Rdv />}
+            element={
+              <ProtectedRoute>
+                <DashboardLayout>
+                  <Rdv />
+                </DashboardLayout>
+              </ProtectedRoute>
+            }
           />
-          <Route path="/consultations" element={<Consultations />} />
-          <Route path="/factures" element={<Factures />} />
+
+          <Route
+            path="/consultations"
+            element={
+              <ProtectedRoute>
+                <DashboardLayout>
+                  <Consultations />
+                </DashboardLayout>
+              </ProtectedRoute>
+            }
+          />
+
+          <Route
+            path="/factures"
+            element={
+              <ProtectedRoute>
+                <DashboardLayout>
+                  <Factures />
+                </DashboardLayout>
+              </ProtectedRoute>
+            }
+          />
+
           <Route
             path="/dossiers"
             element={
-              <Dossiers />
+              <ProtectedRoute>
+                <DashboardLayout>
+                  <Dossiers />
+                </DashboardLayout>
+              </ProtectedRoute>
             }
           />
 
-          {/* --- DASHBOARD ADMIN --- */}
+          {/* ===== DASHBOARD ADMIN ===== */}
           <Route
             path="/admin/dashboard"
             element={
-              <AdminDashboardLayout>
-                <AdminDashboard />
-              </AdminDashboardLayout>
+              <ProtectedRoute>
+                <AdminDashboardLayout>
+                  <AdminDashboard />
+                </AdminDashboardLayout>
+              </ProtectedRoute>
             }
           />
+
           <Route
             path="/admin/cabinets"
             element={
-              <AdminCabinets />
+              <ProtectedRoute>
+                <AdminDashboardLayout>
+                  <AdminCabinets />
+                </AdminDashboardLayout>
+              </ProtectedRoute>
             }
           />
+
           <Route
             path="/admin/medicaments"
             element={
-              <AdminMedicaments />
+              <ProtectedRoute>
+                <AdminDashboardLayout>
+                  <AdminMedicaments />
+                </AdminDashboardLayout>
+              </ProtectedRoute>
             }
           />
+
           <Route
             path="/admin/users"
             element={
-            <AdminUsers />
+              <ProtectedRoute>
+                <AdminDashboardLayout>
+                  <AdminUsers />
+                </AdminDashboardLayout>
+              </ProtectedRoute>
             }
           />
+
         </Routes>
       </BrowserRouter>
     </Box>

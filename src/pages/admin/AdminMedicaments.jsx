@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import {
   Box,
   Button,
@@ -8,7 +8,7 @@ import {
   Paper,
   Grid,
   IconButton,
-  InputAdornment
+  InputAdornment,
 } from "@mui/material";
 
 import ArrowBackIcon from "@mui/icons-material/ArrowBack";
@@ -17,41 +17,115 @@ import EditIcon from "@mui/icons-material/Edit";
 import DeleteIcon from "@mui/icons-material/Delete";
 import SearchIcon from "@mui/icons-material/Search";
 
+import {
+  getMedicaments,
+  addMedicament,
+  updateMedicament,
+  deleteMedicament,
+  searchMedicaments,
+} from "../../services/medicamentService";
+
 import bgImage from "../../assets/image1.png";
 
-// ------------------ SAMPLE DATA ------------------
-const createMed = (nom, categorie, dosage, quantite) => {
-  return { nom, categorie, dosage, quantite };
-};
-
-const sampleMedicaments = [
-  createMed("Doliprane", "Antidouleur", "500mg", 120),
-  createMed("Amoxicilline", "Antibiotique", "1g", 80),
-  createMed("Aspirine", "Anti-inflammatoire", "500mg", 150),
-];
-
 export default function AdminMedicaments() {
-  const [medicaments, setMedicaments] = useState(sampleMedicaments);
+  const [medicaments, setMedicaments] = useState([]);
   const [searchNom, setSearchNom] = useState("");
+  const [searchCategorie, setSearchCategorie] = useState("");   // ⭐ NOUVEAU
 
   const [openForm, setOpenForm] = useState(false);
-  const [editData, setEditData] = useState(null);
+  const [editData, setEditData] = useState(null); 
 
+  const [formData, setFormData] = useState({
+    nom: "",
+    categorie: "",
+    dosage: "",
+  });
+
+  // ------------------ LOAD DATA ------------------
+  useEffect(() => {
+    loadMedicaments();
+  }, []);
+
+  const loadMedicaments = async () => {
+    try {
+      const res = await getMedicaments();
+      setMedicaments(res.data);
+    } catch (err) {
+      console.error("Erreur chargement médicaments", err);
+      alert("Erreur lors du chargement des médicaments.");
+    }
+  };
+
+  // ------------------ FILTRE (nom + catégorie) ------------------
   const filtered = medicaments.filter((m) =>
-    m.nom.toLowerCase().includes(searchNom.toLowerCase())
+    m.nom?.toLowerCase().includes(searchNom.toLowerCase()) &&
+    m.categorie?.toLowerCase().includes(searchCategorie.toLowerCase())   // ⭐ AJOUT
   );
 
+  // ------------------ MODALE ------------------
   const openAdd = () => {
     setEditData(null);
+    setFormData({
+      nom: "",
+      categorie: "",
+      dosage: "",
+    });
     setOpenForm(true);
   };
 
   const openEdit = (row) => {
     setEditData(row);
+    setFormData({
+      nom: row.nom || "",
+      categorie: row.categorie || "",
+      dosage: row.dosage || "",
+    });
     setOpenForm(true);
   };
 
   const closeForm = () => setOpenForm(false);
+
+  // ------------------ DELETE ------------------
+  const handleDelete = async (id) => {
+    if (!window.confirm("Supprimer ce médicament ?")) return;
+    try {
+      await deleteMedicament(id);
+      setMedicaments((prev) => prev.filter((m) => m.id !== id));
+    } catch (err) {
+      console.error("Erreur suppression médicament", err);
+      alert(err.response?.data?.message || "Erreur lors de la suppression.");
+    }
+  };
+
+  // ------------------ SAVE (ADD / EDIT) ------------------
+  const handleSave = async () => {
+    if (!formData.nom.trim()) {
+      alert("Le nom du médicament est obligatoire.");
+      return;
+    }
+
+    try {
+      if (editData) {
+        await updateMedicament(editData.id, {
+          nom: formData.nom,
+          categorie: formData.categorie,
+          dosage: formData.dosage,
+        });
+      } else {
+        await addMedicament({
+          nom: formData.nom,
+          categorie: formData.categorie,
+          dosage: formData.dosage,
+        });
+      }
+
+      closeForm();
+      loadMedicaments();
+    } catch (err) {
+      console.error("Erreur enregistrement médicament", err);
+      alert(err.response?.data?.message || "Erreur lors de l'enregistrement.");
+    }
+  };
 
   return (
     <Box
@@ -80,7 +154,14 @@ export default function AdminMedicaments() {
         }}
       >
         {/* ------------------ TOP BAR ------------------ */}
-        <Box sx={{ display: "flex", justifyContent: "space-between", alignItems: "center", mb: 4 }}>
+        <Box
+          sx={{
+            display: "flex",
+            justifyContent: "space-between",
+            alignItems: "center",
+            mb: 4,
+          }}
+        >
           <Box sx={{ display: "flex", alignItems: "center", gap: 2 }}>
             <IconButton
               href="/admin/dashboard"
@@ -122,7 +203,7 @@ export default function AdminMedicaments() {
           </Button>
         </Box>
 
-        {/* ------------------ SEARCH BAR ------------------ */}
+        {/* ------------------ SEARCH BAR (DOUBLE) ------------------ */}
         <Paper
           sx={{
             p: 3,
@@ -134,8 +215,9 @@ export default function AdminMedicaments() {
             boxShadow: "0 4px 10px rgba(0,0,0,0.05)",
           }}
         >
+          {/* Recherche par nom */}
           <TextField
-            placeholder="Rechercher par nom du médicament"
+            placeholder="Rechercher par nom"
             value={searchNom}
             onChange={(e) => setSearchNom(e.target.value)}
             fullWidth
@@ -146,11 +228,24 @@ export default function AdminMedicaments() {
                   <SearchIcon sx={{ color: "#9CA3AF" }} />
                 </InputAdornment>
               ),
-              sx: {
-                borderRadius: "10px",
-                background: "#F9FAFB",
-                "& fieldset": { border: "none" },
-              },
+              sx: { borderRadius: "10px", background: "#F9FAFB" },
+            }}
+          />
+
+          {/* ⭐ Recherche par catégorie */}
+          <TextField
+            placeholder="Rechercher par catégorie"
+            value={searchCategorie}
+            onChange={(e) => setSearchCategorie(e.target.value)}
+            fullWidth
+            size="small"
+            InputProps={{
+              startAdornment: (
+                <InputAdornment position="start">
+                  <SearchIcon sx={{ color: "#9CA3AF" }} />
+                </InputAdornment>
+              ),
+              sx: { borderRadius: "10px", background: "#F9FAFB" },
             }}
           />
         </Paper>
@@ -162,7 +257,6 @@ export default function AdminMedicaments() {
             overflow: "hidden",
             boxShadow: "0 10px 25px rgba(0,0,0,0.08)",
             border: "1px solid #E0E7FF",
-            background: "linear-gradient(180deg, #F8FAFF 0%, #FFFFFF 100%)",
           }}
         >
           {/* HEADER */}
@@ -173,74 +267,54 @@ export default function AdminMedicaments() {
               background: "#EEF2FF",
               fontWeight: 700,
               fontSize: 15,
-              color: "#0c1e35",
-              borderBottom: "2px solid #C7D2FE",
             }}
           >
-            <Box sx={{ width: "24%" }}>Nom</Box>
-            <Box sx={{ width: "24%" }}>Catégorie</Box>
-            <Box sx={{ width: "24%" }}>Dosage</Box>
-            <Box sx={{ width: "18%" }}>Quantité</Box>
+            <Box sx={{ width: "34%" }}>Nom</Box>
+            <Box sx={{ width: "33%" }}>Catégorie</Box>
+            <Box sx={{ width: "23%" }}>Dosage</Box>
             <Box sx={{ width: "10%", textAlign: "center" }}>Actions</Box>
           </Box>
 
           {/* ROWS */}
-          {filtered.map((row, index) => {
-            const even = index % 2 === 0;
+          {filtered.map((row, index) => (
+            <Box
+              key={row.id ?? index}
+              sx={{
+                display: "flex",
+                padding: "18px 22px",
+                background: index % 2 ? "#FFFFFF" : "#FAFBFF",
+                borderBottom: "1px solid #E5E7EB",
+                alignItems: "center",
+              }}
+            >
+              <Box sx={{ width: "34%" }}>{row.nom}</Box>
+              <Box sx={{ width: "33%" }}>{row.categorie || "—"}</Box>
+              <Box sx={{ width: "23%" }}>{row.dosage || "—"}</Box>
 
-            return (
               <Box
-                key={index}
                 sx={{
+                  width: "10%",
                   display: "flex",
-                  padding: "18px 22px",
-                  background: even ? "#FAFBFF" : "#FFFFFF",
-                  transition: "0.2s",
-                  "&:hover": {
-                    background: "#EEF2FF",
-                    transform: "scale(1.004)",
-                    boxShadow: "0 4px 12px rgba(0,0,0,0.05)",
-                  },
-                  borderBottom: "1px solid #E5E7EB",
-                  alignItems: "center",
-                  fontSize: 15,
+                  justifyContent: "center",
+                  gap: 1,
                 }}
               >
-                <Box sx={{ width: "24%", fontWeight: 600 }}>{row.nom}</Box>
-                <Box sx={{ width: "24%" }}>{row.categorie}</Box>
-                <Box sx={{ width: "24%" }}>{row.dosage}</Box>
-                <Box sx={{ width: "18%" }}>{row.quantite}</Box>
-
-                <Box
-                  sx={{
-                    width: "10%",
-                    display: "flex",
-                    justifyContent: "center",
-                    gap: 1,
-                  }}
+                <IconButton
+                  onClick={() => openEdit(row)}
+                  sx={{ color: "#10B981" }}
                 >
-                  <IconButton
-                    onClick={() => openEdit(row)}
-                    sx={{
-                      color: "#10B981",
-                      "&:hover": { background: "#D1FAE5" },
-                    }}
-                  >
-                    <EditIcon sx={{ fontSize: 20 }} />
-                  </IconButton>
+                  <EditIcon />
+                </IconButton>
 
-                  <IconButton
-                    sx={{
-                      color: "#F59E0B",
-                      "&:hover": { background: "#FEF3C7" },
-                    }}
-                  >
-                    <DeleteIcon sx={{ fontSize: 20 }} />
-                  </IconButton>
-                </Box>
+                <IconButton
+                  onClick={() => handleDelete(row.id)}
+                  sx={{ color: "#F59E0B" }}
+                >
+                  <DeleteIcon />
+                </IconButton>
               </Box>
-            );
-          })}
+            </Box>
+          ))}
         </Paper>
 
         {/* ------------------ MODAL ADD / EDIT ------------------ */}
@@ -264,14 +338,24 @@ export default function AdminMedicaments() {
 
             <Grid container spacing={2}>
               <Grid item xs={12}>
-                <TextField label="Nom" fullWidth defaultValue={editData?.nom} />
+                <TextField
+                  label="Nom *"
+                  fullWidth
+                  value={formData.nom}
+                  onChange={(e) =>
+                    setFormData({ ...formData, nom: e.target.value })
+                  }
+                />
               </Grid>
 
               <Grid item xs={12}>
                 <TextField
                   label="Catégorie"
                   fullWidth
-                  defaultValue={editData?.categorie}
+                  value={formData.categorie}
+                  onChange={(e) =>
+                    setFormData({ ...formData, categorie: e.target.value })
+                  }
                 />
               </Grid>
 
@@ -279,31 +363,23 @@ export default function AdminMedicaments() {
                 <TextField
                   label="Dosage"
                   fullWidth
-                  defaultValue={editData?.dosage}
-                />
-              </Grid>
-
-              <Grid item xs={12}>
-                <TextField
-                  label="Quantité"
-                  fullWidth
-                  defaultValue={editData?.quantite}
+                  value={formData.dosage}
+                  onChange={(e) =>
+                    setFormData({ ...formData, dosage: e.target.value })
+                  }
                 />
               </Grid>
             </Grid>
 
             <Box sx={{ mt: 4, textAlign: "right" }}>
-              <Button onClick={closeForm} sx={{ mr: 2, color: "#6B7280" }}>
+              <Button onClick={closeForm} sx={{ mr: 2 }}>
                 Annuler
               </Button>
 
               <Button
                 variant="contained"
-                sx={{
-                  background: "#EF4444",
-                  px: 3,
-                  "&:hover": { background: "#DC2626" },
-                }}
+                sx={{ background: "#EF4444" }}
+                onClick={handleSave}
               >
                 Enregistrer
               </Button>

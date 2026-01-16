@@ -1,4 +1,6 @@
-import { useState } from "react";
+// src/pages/admin/AdminUsers.jsx
+
+import { useEffect, useState } from "react";
 import {
   Box,
   Button,
@@ -13,48 +15,241 @@ import {
   MenuItem,
   Select,
   FormControl,
-  InputLabel
+  InputLabel,
 } from "@mui/material";
 
 import ArrowBackIcon from "@mui/icons-material/ArrowBack";
 import AddIcon from "@mui/icons-material/Add";
 import EditIcon from "@mui/icons-material/Edit";
 import DeleteIcon from "@mui/icons-material/Delete";
+import LinkOffIcon from "@mui/icons-material/LinkOff";
 import SearchIcon from "@mui/icons-material/Search";
+
+import {
+  fetchUsers,
+  deleteUser,
+  createMedecin,
+  createSecretaire,
+  updateUser,
+  detachUserCabinet,
+} from "../../services/userService";
+
+import { getCabinets } from "../../services/cabinetService";
 
 import bgImage from "../../assets/image1.png";
 
-// ---- DATA ----
-const createUser = (nom, email, role) => ({ nom, email, role });
-
-const sampleUsers = [
-  createUser("Dr. Karim", "karim.medecin@example.com", "Médecin"),
-  createUser("Leila Secrétaire", "leila.sec@example.com", "Secrétaire"),
-  createUser("Dr. Omar", "omar.medecin@example.com", "Médecin"),
-];
-
 export default function AdminUsers() {
-  const [users, setUsers] = useState(sampleUsers);
+  const [users, setUsers] = useState([]);
+  const [cabinets, setCabinets] = useState([]);
   const [search, setSearch] = useState("");
 
   const [openForm, setOpenForm] = useState(false);
-  const [editData, setEditData] = useState(null);
+  const [isEdit, setIsEdit] = useState(false);
+  const [editingId, setEditingId] = useState(null);
 
-  const filtered = users.filter((u) =>
-    u.nom.toLowerCase().includes(search.toLowerCase())
-  );
+  const [role, setRole] = useState("");
 
+  const [formData, setFormData] = useState({
+    nom: "",
+    prenom: "",
+    login: "",
+    pwd: "",
+    numTel: "",
+    cabinetId: "",
+    signatureUrl: "",
+  });
+
+  // Preview signature
+  const [signaturePreview, setSignaturePreview] = useState(null);
+
+  // Convert File -> base64
+  const toBase64 = (file) =>
+    new Promise((resolve, reject) => {
+      const reader = new FileReader();
+      reader.readAsDataURL(file);
+      reader.onload = () => resolve(reader.result);
+      reader.onerror = (err) => reject(err);
+    });
+
+  const handleSignatureUpload = async (e) => {
+    const file = e.target.files[0];
+    if (!file) return;
+
+    const base64Img = await toBase64(file);
+
+    setSignaturePreview(base64Img);
+    setFormData((prev) => ({ ...prev, signatureUrl: base64Img }));
+  };
+
+  // Chargement users + cabinets
+  useEffect(() => {
+    loadUsers();
+    loadCabinets();
+  }, []);
+
+  const loadUsers = async () => {
+    try {
+      const res = await fetchUsers();
+      setUsers(res.data);
+    } catch (err) {
+      console.error("Erreur chargement utilisateurs", err);
+    }
+  };
+
+  const loadCabinets = async () => {
+    try {
+      const res = await getCabinets();
+      setCabinets(res.data);
+    } catch (err) {
+      console.error("Erreur chargement cabinets", err);
+    }
+  };
+
+  // SUPPRESSION
+  const handleDelete = async (id) => {
+    if (!window.confirm("Supprimer cet utilisateur ?")) return;
+
+    try {
+      await deleteUser(id);
+      loadUsers();
+    } catch (err) {
+      alert(err.response?.data?.message || "Erreur suppression");
+    }
+  };
+
+  // DETACHEMENT
+  const handleDetach = async (id) => {
+    if (!window.confirm("Détacher cet utilisateur du cabinet ?")) return;
+
+    try {
+      await detachUserCabinet(id);
+      loadUsers();
+    } catch (err) {
+      alert(err.response?.data?.message || "Erreur détachement");
+    }
+  };
+
+  // OUVERTURE FORM AJOUT
   const openAdd = () => {
-    setEditData(null);
+    setIsEdit(false);
+    setEditingId(null);
+    setRole("");
+    setSignaturePreview(null);
+
+    setFormData({
+      nom: "",
+      prenom: "",
+      login: "",
+      pwd: "",
+      numTel: "",
+      cabinetId: "",
+      signatureUrl: "",
+    });
+
     setOpenForm(true);
   };
 
-  const openEdit = (row) => {
-    setEditData(row);
+  // OUVERTURE FORM EDITION
+  const openEdit = (user) => {
+    setIsEdit(true);
+    setEditingId(user.id);
+
+    setFormData({
+      nom: user.nom,
+      prenom: user.prenom,
+      login: user.login,
+      pwd: "",
+      numTel: user.numTel,
+      cabinetId: user.cabinetId ?? "",
+      signatureUrl: user.signatureUrl ?? "",
+    });
+
+    setSignaturePreview(
+      user.role === "MEDECIN" ? user.signatureUrl ?? null : null
+    );
+
+    setRole(user.role.toString());
+
     setOpenForm(true);
   };
 
   const closeForm = () => setOpenForm(false);
+
+  // ENREGISTREMENT
+  const handleSave = async () => {
+    if (!formData.nom.trim() || !formData.prenom.trim()) {
+      alert("Nom et prénom obligatoires.");
+      return;
+    }
+
+    // UPDATE
+    if (isEdit) {
+      try {
+        await updateUser(editingId, {
+          nom: formData.nom,
+          prenom: formData.prenom,
+          numTel: formData.numTel,
+          cabinetId: formData.cabinetId,
+          signatureUrl: formData.signatureUrl || undefined,
+        });
+
+        closeForm();
+        loadUsers();
+      } catch (err) {
+        alert(err.response?.data?.message || "Erreur mise à jour");
+      }
+      return;
+    }
+
+    // CREATE
+    if (!formData.login.trim() || !formData.pwd.trim()) {
+      alert("Login et mot de passe obligatoires.");
+      return;
+    }
+
+    if (!role) {
+      alert("Choisissez un rôle.");
+      return;
+    }
+
+    if (!formData.cabinetId) {
+      alert("Choisissez un cabinet.");
+      return;
+    }
+
+    if (role === "MEDECIN" && !formData.signatureUrl) {
+      alert("La signature du médecin est obligatoire.");
+      return;
+    }
+
+    try {
+      if (role === "MEDECIN") {
+        await createMedecin({
+          ...formData,
+        });
+      } else {
+        await createSecretaire({
+          ...formData,
+        });
+      }
+
+      closeForm();
+      loadUsers();
+    } catch (err) {
+      alert(err.response?.data?.message || "Erreur création utilisateur");
+    }
+  };
+
+  // Recherche
+  const filtered = users.filter((u) =>
+    (u.nom + " " + u.prenom).toLowerCase().includes(search.toLowerCase())
+  );
+
+  const roleColors = {
+    MEDECIN: "#DBEAFE",
+    SECRETAIRE: "#FDE2E4",
+    ADMIN: "#E5E7EB",
+  };
 
   return (
     <Box
@@ -64,82 +259,42 @@ export default function AdminUsers() {
         backgroundImage: `url(${bgImage})`,
         backgroundSize: "cover",
         backgroundPosition: "center",
-        backgroundRepeat: "no-repeat",
         backgroundAttachment: "fixed",
-        display: "flex",
-        justifyContent: "center",
       }}
     >
-      {/* ---------- DIV CENTRAL ---------- */}
       <Box
         sx={{
           width: "100%",
           maxWidth: "1100px",
+          margin: "0 auto",
           background: "rgba(255,255,255,0.92)",
           padding: "30px",
           borderRadius: "16px",
           boxShadow: "0 12px 30px rgba(0,0,0,0.18)",
-          backdropFilter: "blur(4px)",
         }}
       >
-        {/* TOP BAR */}
-        <Box sx={{ display: "flex", justifyContent: "space-between", alignItems: "center", mb: 4 }}>
+        {/* HEADER */}
+        <Box sx={{ display: "flex", justifyContent: "space-between", mb: 4 }}>
           <Box sx={{ display: "flex", alignItems: "center", gap: 2 }}>
-            <IconButton
-              href="/admin/dashboard"
-              sx={{
-                background: "white",
-                borderRadius: "12px",
-                width: 48,
-                height: 48,
-                boxShadow: "0 2px 10px rgba(0,0,0,0.08)",
-                border: "1px solid #E5E7EB",
-                "&:hover": {
-                  background: "#F3F4F6",
-                  borderColor: "#D1D5DB",
-                },
-              }}
-            >
-              <ArrowBackIcon sx={{ fontSize: 22 }} />
+            <IconButton href="/admin/dashboard">
+              <ArrowBackIcon />
             </IconButton>
-
-            <Typography variant="h4" sx={{ fontWeight: 700, color: "#093062ff" }}>
-              Gestion des Utilisateurs
+            <Typography variant="h4" sx={{ fontWeight: 700, color: "#093062" }}>
+              Utilisateurs
             </Typography>
           </Box>
 
           <Button
             startIcon={<AddIcon />}
             onClick={openAdd}
-            sx={{
-              background: "#EF4444",
-              color: "white",
-              borderRadius: "10px",
-              px: 3,
-              py: 1.3,
-              textTransform: "none",
-              fontSize: 15,
-              fontWeight: 600,
-              boxShadow: "0 3px 10px rgba(239,68,68,0.3)",
-              "&:hover": { background: "#DC2626" },
-            }}
+            sx={{ background: "#EF4444", color: "white" }}
           >
             Ajouter un utilisateur
           </Button>
         </Box>
 
-        {/* SEARCH BAR */}
-        <Paper
-          sx={{
-            p: 3,
-            mb: 4,
-            borderRadius: 3,
-            display: "flex",
-            gap: 3,
-            border: "1px solid #E5E7EB",
-            boxShadow: "0 4px 10px rgba(0,0,0,0.05)",
-          }}
-        >
+        {/* SEARCH */}
+        <Paper sx={{ p: 3, mb: 4 }}>
           <TextField
             placeholder="Rechercher par nom"
             value={search}
@@ -152,124 +307,94 @@ export default function AdminUsers() {
                   <SearchIcon sx={{ color: "#9CA3AF" }} />
                 </InputAdornment>
               ),
-              sx: {
-                borderRadius: "10px",
-                background: "#F9FAFB",
-                "& fieldset": { border: "none" },
-              },
             }}
           />
         </Paper>
 
         {/* TABLE */}
-        <Paper
-          sx={{
-            borderRadius: 3,
-            overflow: "hidden",
-            boxShadow: "0 10px 25px rgba(0,0,0,0.08)",
-            border: "1px solid #E0E7FF",
-            background: "linear-gradient(180deg, #F8FAFF 0%, #FFFFFF 100%)",
-          }}
-        >
-          {/* HEADER */}
+        <Paper sx={{ borderRadius: 3 }}>
           <Box
             sx={{
               display: "flex",
-              padding: "18px 22px",
+              padding: 2,
               background: "#EEF2FF",
               fontWeight: 700,
-              fontSize: 15,
-              color: "#0c1e35",
-              borderBottom: "2px solid #C7D2FE",
             }}
           >
-            <Box sx={{ width: "30%" }}>Nom</Box>
-            <Box sx={{ width: "40%" }}>Email</Box>
-            <Box sx={{ width: "15%" }}>Rôle</Box>
-            <Box sx={{ width: "15%", textAlign: "center" }}>Actions</Box>
+            <Box sx={{ width: "18%" }}>Nom</Box>
+            <Box sx={{ width: "18%" }}>Prénom</Box>
+            <Box sx={{ width: "18%" }}>Login</Box>
+            <Box sx={{ width: "16%" }}>Rôle</Box>
+            <Box sx={{ width: "20%" }}>Cabinet</Box>
+            <Box sx={{ width: "14%", textAlign: "center" }}>Actions</Box>
           </Box>
 
-          {/* ROWS */}
-          {filtered.map((row, index) => {
-            const even = index % 2 === 0;
+          {filtered.map((u) => (
+            <Box
+              key={u.id}
+              sx={{
+                display: "flex",
+                padding: 2,
+                borderBottom: "1px solid #eee",
+                alignItems: "center",
+              }}
+            >
+              <Box sx={{ width: "18%" }}>{u.nom}</Box>
+              <Box sx={{ width: "18%" }}>{u.prenom}</Box>
+              <Box sx={{ width: "18%" }}>{u.login}</Box>
 
-            return (
+              <Box sx={{ width: "16%" }}>
+                <Chip
+                  label={u.role}
+                  sx={{ background: roleColors[u.role] || "#E5E7EB" }}
+                />
+              </Box>
+
+              <Box sx={{ width: "20%" }}>{u.cabinetNom || "—"}</Box>
+
               <Box
-                key={index}
                 sx={{
+                  width: "14%",
                   display: "flex",
-                  padding: "18px 22px",
-                  background: even ? "#FAFBFF" : "#FFFFFF",
-                  transition: "0.2s",
-                  "&:hover": {
-                    background: "#EEF2FF",
-                    transform: "scale(1.004)",
-                    boxShadow: "0 4px 12px rgba(0,0,0,0.05)",
-                  },
-                  borderBottom: "1px solid #E5E7EB",
-                  alignItems: "center",
-                  fontSize: 15,
+                  justifyContent: "center",
+                  gap: 1,
                 }}
               >
-                <Box sx={{ width: "30%", fontWeight: 600 }}>{row.nom}</Box>
-                <Box sx={{ width: "40%" }}>{row.email}</Box>
-
-                <Box sx={{ width: "15%" }}>
-                  <Chip
-                    label={row.role}
-                    sx={{
-                      background: row.role === "Médecin" ? "#DBEAFE" : "#FDE2E4",
-                      color: row.role === "Médecin" ? "#1E40AF" : "#B91C1C",
-                      fontWeight: 600,
-                      borderRadius: "8px",
-                      fontSize: 13,
-                      px: 1.5,
-                    }}
-                  />
-                </Box>
-
-                {/* ACTIONS */}
-                <Box
-                  sx={{
-                    width: "15%",
-                    display: "flex",
-                    justifyContent: "center",
-                    gap: 1,
-                  }}
+                <IconButton
+                  onClick={() => openEdit(u)}
+                  sx={{ color: "#10B981" }}
                 >
-                  <IconButton
-                    onClick={() => openEdit(row)}
-                    sx={{
-                      color: "#10B981",
-                      "&:hover": { background: "#D1FAE5" },
-                    }}
-                  >
-                    <EditIcon sx={{ fontSize: 20 }} />
-                  </IconButton>
+                  <EditIcon />
+                </IconButton>
 
-                  <IconButton
-                    sx={{
-                      color: "#F59E0B",
-                      "&:hover": { background: "#FEF3C7" },
-                    }}
-                  >
-                    <DeleteIcon sx={{ fontSize: 20 }} />
-                  </IconButton>
-                </Box>
+                <IconButton
+                  onClick={() => handleDetach(u.id)}
+                  sx={{ color: "#3B82F6" }}
+                >
+                  <LinkOffIcon />
+                </IconButton>
+
+                <IconButton
+                  onClick={() => handleDelete(u.id)}
+                  sx={{ color: "#F59E0B" }}
+                >
+                  <DeleteIcon />
+                </IconButton>
               </Box>
-            );
-          })}
+            </Box>
+          ))}
         </Paper>
 
-        {/* MODAL ADD / EDIT */}
+        {/* FORM MODAL */}
         <Modal open={openForm} onClose={closeForm}>
           <Box
             sx={{
               background: "white",
-              width: 500,
+              width: 520,
+              maxHeight: "85vh",
+              overflowY: "auto",
               p: 4,
               borderRadius: 3,
-              boxShadow: "0 15px 40px rgba(0,0,0,0.15)",
               position: "absolute",
               top: "50%",
               left: "50%",
@@ -277,40 +402,161 @@ export default function AdminUsers() {
             }}
           >
             <Typography variant="h6" sx={{ mb: 2, fontWeight: 700 }}>
-              {editData ? "Modifier l’utilisateur" : "Ajouter un utilisateur"}
+              {isEdit ? "Modifier l'utilisateur" : "Ajouter un utilisateur"}
             </Typography>
 
             <Grid container spacing={2}>
-              <Grid item xs={12}>
-                <TextField fullWidth label="Nom" defaultValue={editData?.nom} />
+              <Grid item xs={6}>
+                <TextField
+                  fullWidth
+                  label="Nom *"
+                  value={formData.nom}
+                  onChange={(e) =>
+                    setFormData({ ...formData, nom: e.target.value })
+                  }
+                />
               </Grid>
+
+              <Grid item xs={6}>
+                <TextField
+                  fullWidth
+                  label="Prénom *"
+                  value={formData.prenom}
+                  onChange={(e) =>
+                    setFormData({ ...formData, prenom: e.target.value })
+                  }
+                />
+              </Grid>
+
+              {!isEdit && (
+                <>
+                  <Grid item xs={12}>
+                    <TextField
+                      fullWidth
+                      label="Login *"
+                      value={formData.login}
+                      onChange={(e) =>
+                        setFormData({ ...formData, login: e.target.value })
+                      }
+                    />
+                  </Grid>
+
+                  <Grid item xs={12}>
+                    <TextField
+                      fullWidth
+                      type="password"
+                      label="Mot de passe *"
+                      value={formData.pwd}
+                      onChange={(e) =>
+                        setFormData({ ...formData, pwd: e.target.value })
+                      }
+                    />
+                  </Grid>
+                </>
+              )}
+
               <Grid item xs={12}>
-                <TextField fullWidth label="Email" defaultValue={editData?.email} />
+                <TextField
+                  fullWidth
+                  label="Téléphone"
+                  value={formData.numTel}
+                  onChange={(e) =>
+                    setFormData({ ...formData, numTel: e.target.value })
+                  }
+                />
               </Grid>
 
               <Grid item xs={12}>
-                <FormControl fullWidth>
+                <FormControl fullWidth disabled={isEdit}>
                   <InputLabel>Rôle</InputLabel>
-                  <Select defaultValue={editData?.role || ""} label="Rôle">
-                    <MenuItem value="Médecin">Médecin</MenuItem>
-                    <MenuItem value="Secrétaire">Secrétaire</MenuItem>
+                  <Select
+                    value={role}
+                    label="Rôle"
+                    onChange={(e) => {
+                      const value = e.target.value;
+                      setRole(value);
+                      if (value !== "MEDECIN") {
+                        setSignaturePreview(null);
+                        setFormData((prev) => ({
+                          ...prev,
+                          signatureUrl: "",
+                        }));
+                      }
+                    }}
+                  >
+                    <MenuItem value="MEDECIN">Médecin</MenuItem>
+                    <MenuItem value="SECRETAIRE">Secrétaire</MenuItem>
                   </Select>
                 </FormControl>
               </Grid>
+
+              {!isEdit && (
+                <Grid item xs={12}>
+                  <FormControl fullWidth>
+                    <InputLabel>Cabinet</InputLabel>
+                    <Select
+                      value={formData.cabinetId}
+                      label="Cabinet"
+                      onChange={(e) =>
+                        setFormData({
+                          ...formData,
+                          cabinetId: e.target.value,
+                        })
+                      }
+                    >
+                      {cabinets.map((c) => (
+                        <MenuItem key={c.id} value={c.id}>
+                          {c.nom} — {c.specialite}
+                        </MenuItem>
+                      ))}
+                    </Select>
+                  </FormControl>
+                </Grid>
+              )}
+
+              {/* SIGNATURE MEDECIN */}
+              {role === "MEDECIN" && (
+                <Grid item xs={12}>
+                  <Typography sx={{ fontWeight: 600, mb: 1 }}>
+                    Signature :
+                  </Typography>
+
+                  <Button variant="contained" component="label">
+                    Importer une signature
+                    <input
+                      type="file"
+                      accept="image/*"
+                      hidden
+                      onChange={handleSignatureUpload}
+                    />
+                  </Button>
+
+                  {signaturePreview && (
+                    <Box sx={{ mt: 2, textAlign: "center" }}>
+                      <img
+                        src={signaturePreview}
+                        alt="signature"
+                        style={{
+                          maxWidth: 200,
+                          maxHeight: 100,
+                          border: "1px solid #ccc",
+                        }}
+                      />
+                    </Box>
+                  )}
+                </Grid>
+              )}
             </Grid>
 
             <Box sx={{ mt: 4, textAlign: "right" }}>
-              <Button onClick={closeForm} sx={{ mr: 2, color: "#6B7280" }}>
+              <Button onClick={closeForm} sx={{ mr: 2 }}>
                 Annuler
               </Button>
 
               <Button
                 variant="contained"
-                sx={{
-                  background: "#EF4444",
-                  px: 3,
-                  "&:hover": { background: "#DC2626" },
-                }}
+                sx={{ background: "#EF4444" }}
+                onClick={handleSave}
               >
                 Enregistrer
               </Button>
